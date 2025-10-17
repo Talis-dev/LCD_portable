@@ -1,0 +1,379 @@
+# 📟 Sistema de Indicação de Posições LCD Portátil
+
+Sistema portátil baseado em ESP8266 para exibição de posições em display LCD 20x4 com comunicação WiFi para ambientes industriais.
+
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![Version](https://img.shields.io/badge/version-1.0.0-green.svg)
+![ESP8266](https://img.shields.io/badge/ESP8266-compatible-orange.svg)
+
+## 📋 Índice
+
+- [Sobre o Projeto](#sobre-o-projeto)
+- [Características](#características)
+- [Hardware Necessário](#hardware-necessário)
+- [Esquema de Conexão](#esquema-de-conexão)
+- [Instalação](#instalação)
+- [Configuração](#configuração)
+- [API Endpoints](#api-endpoints)
+- [Estrutura do Projeto](#estrutura-do-projeto)
+- [Uso](#uso)
+- [Troubleshooting](#troubleshooting)
+- [Contribuindo](#contribuindo)
+- [Licença](#licença)
+
+## 🎯 Sobre o Projeto
+
+Sistema desenvolvido para facilitar o posicionamento de operadores em túneis de produção, exibindo informações de localização em tempo real através de um display LCD portátil com bateria.
+
+### Funcionalidades Principais
+
+- ✅ Display LCD 20x4 com números grandes e legíveis
+- ✅ Comunicação WiFi com servidor central
+- ✅ Atualização OTA (Over-The-Air) via WiFi
+- ✅ Monitoramento de bateria com alertas
+- ✅ Indicador de qualidade WiFi
+- ✅ Feedback sonoro (buzzer)
+- ✅ Portal de configuração WiFi
+- ✅ Tratamento robusto de erros
+- ✅ Interface web para status
+
+## 🚀 Características
+
+### Interface do Usuário
+┌────────────────────────┐ 
+│TUNEL: 1           B:87%│ ← Túnel + Bateria 
+│A-███ ███          W:72%│ ← Posição + WiFi 
+│  ███ ███               │ ← Número grande 
+│            OK=Finalizar│ ← Ação 
+└────────────────────────┘
+
+
+### Estados do Sistema
+
+- **READY**: Pronto para nova posição
+- **REQUESTING**: Solicitando posição do servidor
+- **RECEIVING**: Recebendo dados
+- **SHOWING_POSITION**: Exibindo posição atual
+- **OTA_UPDATE**: Atualizando firmware
+
+### Alertas
+
+- 🔋 **Bateria baixa** (<25%): Alerta visual e sonoro
+- 📡 **WiFi fraco**: Indicador em tempo real
+- ⚠️ **Servidor offline**: Instruções para entrada manual
+- 🔴 **Erros HTTP**: Códigos de status exibidos
+
+## 🛠️ Hardware Necessário
+
+### Componentes
+
+| Componente | Especificação | Quantidade |
+|------------|---------------|------------|
+| ESP8266 | NodeMCU v1.0 ou similar | 1 |
+| LCD 20x4 | Com módulo I2C (PCF8574) | 1 |
+| Buzzer | Ativo 5V | 1 |
+| Botão | Push button (normalmente aberto) | 1 |
+| Bateria | 2x 18650 (7.4V nominal) | 2 |
+| Regulador | Step-down 5V 3A | 1 |
+| Resistores | 70kΩ e 10kΩ (divisor tensão) | 2 |
+
+### Pinagem ESP8266
+
+ESP8266 NodeMCU → Componente ───────────────────────────────── D1 (GPIO5) → LCD SCL D2 
+(GPIO4) → LCD SDA D5
+(GPIO14) → Buzzer D6 
+(GPIO12) → Botão OK 
+A0 → Sensor Bateria 3.3V/5V → VCC Componentes GND → GND Comum
+
+
+## 🔌 Esquema de Conexão
+
+### LCD I2C
+ESP8266 → LCD I2C ─────────────────
+D2 (GPIO4) → SDA
+D1 (GPIO5) → SCL 
+5V → VCC 
+GND → GND
+
+### Sensor de Bateria (Divisor de Tensão)
+Bateria(+) ──┬─── 70kΩ ─────┬─── A0 (ESP8266) 
+             │ VCC(8V) 10kΩ │ GND
+
+### Buzzer e Botão
+
+D5 (GPIO14) ─── Buzzer(+) ─── GND D6 (GPIO12) ─── Botão ─── GND (com pull-up interno)
+
+
+## 📦 Instalação
+
+### 1. Arduino IDE
+
+Instale as bibliotecas necessárias via **Library Manager**:
+
+- **ESP8266WiFi** (incluída no core ESP8266)
+- **WiFiManager** by tzapu (v2.0.16-rc.2+)
+- **LiquidCrystal_I2C** by Frank de Brabander (v1.1.2+)
+- **ArduinoJson** by Benoit Blanchon (v6.21.3+)
+- **ESP8266HTTPClient** (incluída no core)
+- **ArduinoOTA** (incluída no core)
+
+### 2. Configurar ESP8266 Core
+File → Preferences → Additional Board Manager URLs
+Adicione:
+http://arduino.esp8266.com/stable/package_esp8266com_index.json
+Instale via **Tools → Board → Boards Manager**:
+Buscar: esp8266 Instalar: ESP8266 by ESP8266 Community (v3.1.2+)
+
+Code
+
+### 3. Configurações de Upload
+
+Tools → Board → ESP8266 Boards → NodeMCU 1.0 (ESP-12E Module) Tools → Upload Speed → 115200 Tools → CPU Frequency → 80 MHz Tools → Flash Size → 4MB (FS:2MB OTA:~1019KB)
+
+Code
+
+### 4. Clonar Repositório
+
+git clone https://github.com/Talis-dev/LCD-portable-position-system.git
+cd LCD-portable-position-system
+
+LCD_portable/
+├── LCD_portable.ino          # Arquivo principal
+├── BigChars.ino              # Definição de caracteres customizados
+└── BigCharsFunctions.ino     # Funções de renderização números grandes
+
+### 6. Compilar e Upload
+Abra LCD_portable.ino no Arduino IDE
+Conecte o ESP8266 via USB
+Selecione a porta COM correta
+Clique em Upload (Ctrl+U)
+⚙️ Configuração
+Primeira Inicialização
+O dispositivo criará um Access Point: LCD_MONITOR
+Conecte-se a esta rede WiFi
+Abra o navegador em: http://192.168.4.1
+Configure suas credenciais WiFi
+O dispositivo reiniciará e conectará automaticamente
+Reset WiFi
+Ao ligar o dispositivo:
+
+Segure o botão OK por 5 segundos
+O display mostrará: "Resetando WiFi..."
+As configurações serão apagadas
+O dispositivo reiniciará em modo AP
+Configuração do Servidor
+Edite no código:
+String serverURL = "http://192.168.1.100:3000";
+
+Ou via API (após conectado):
+bash
+curl -X POST http://IP_DO_ESP/config \
+  -H "Content-Type: application/json" \
+  -d '{"server_url":"http://seu-servidor:3000"}'
+
+  OTA (Atualização via WiFi)
+Via Arduino IDE:
+Tools → Port → Selecione "LCD_MONITOR at IP"
+Sketch → Upload (Ctrl+U)
+Digite a senha: admin123
+Aguarde a atualização
+
+Alterar Senha OTA:
+#define OTA_PASSWORD "sua_senha_aqui"
+
+### 🌐 API Endpoints
+
+Receber Nova Posição
+
+POST /position
+Content-Type: application/json
+
+{
+  "position": "A-5",
+  "tunel": 1
+}
+
+Resposta:
+{
+  "status": "ok",
+  "message": "Position received"
+}
+
+Configurar Servidor
+
+POST /config
+Content-Type: application/json
+
+{
+  "server_url": "http://192.168.1.100:3000"
+}
+
+Status do Dispositivo
+GET /status
+
+Resposta:
+{
+  "position": "A-5",
+  "tunel": 1,
+  "state": 1,
+  "battery": 87,
+  "battery_voltage": 7.6,
+  "wifi_signal": 72,
+  "wifi_connected": true,
+  "device_id": "AA:BB:CC:DD:EE:FF",
+  "ip": "192.168.1.150",
+  "hostname": "LCD_MONITOR",
+  "ota_enabled": true
+}
+
+Página Web
+GET /
+Interface web com informações do dispositivo:
+
+📟 LCD Monitor
+Device ID: C8:C9:A3:54:F9:9A
+IP: 192.168.3.246
+Hostname: LCD_MONITOR
+Posição Atual: A-12
+Túnel: 1
+Bateria: 97%
+WiFi: 100%
+OTA: ✅ Habilitado
+
+### 📁 Estrutura do Projeto
+
+LCD_portable/
+│
+├── LCD_portable.ino          # Código principal
+│   ├── Setup e Loop
+│   ├── WiFi Manager
+│   ├── OTA
+│   ├── Web Server
+│   ├── Tratamento de botões
+│   └── Monitoramento bateria/WiFi
+│
+├── BigChars.ino              # Caracteres customizados
+│   ├── Segmentos LCD (8 chars)
+│   └── initBigChars()
+│
+└── BigCharsFunctions.ino     # Renderização
+    ├── Números 0-9 (grandes)
+    ├── printBigNumber()
+    └── drawBigPosition()
+
+### 💡 Uso
+Fluxo Normal
+Ligar dispositivo → Mostra splash screen
+Conecta WiFi → Solicita última posição
+Recebe posição → Exibe "A-5" com números grandes
+Operador posiciona → Realiza trabalho
+Pressiona OK → Envia confirmação ao servidor
+Aguarda nova posição → Volta ao estado READY
+Tratamento de Erros
+Servidor Offline   
+
+1. ENVIANDO DADOS AO
+        SERVIDOR...
+   Pos: A-5 Tunel: 1
+
+2. !!! ATENCAO !!!
+   FALHOU: Servidor offline
+   Pos:A-5 TUN:1
+
+3. DAR ENTRADA MANUAL
+   Pos: A-5 Tunel: 1
+   Pres. OK p/continuar 
+
+   WiFi Desconectado
+Sistema tenta reconectar automaticamente a cada 30s
+Alertas visuais e sonoros
+Instruções para entrada manual
+Bateria Baixa (<25%)
+
+!!! ATENCAO !!!
+BATERIA BAIXA
+     23%
+Recarregue logo!
+
+### 🔧 Troubleshooting
+
+LCD não acende
+✅ Verifique alimentação 5V
+✅ Ajuste potenciômetro de contraste no módulo I2C
+✅ Confirme endereço I2C (0x27 ou 0x3F)
+WiFi não conecta
+✅ Reset configurações: Segure OK por 5s ao ligar
+✅ Verifique SSID e senha
+✅ Aproxime do roteador
+Números não aparecem
+✅ Confirme que initBigChars() foi chamado no setup
+✅ Verifique arquivos BigChars.ino e BigCharsFunctions.ino
+Erro ao fazer upload OTA
+✅ Confirme que está na mesma rede WiFi
+✅ Verifique senha OTA (padrão: admin123)
+✅ Tente via cabo USB se persistir
+Bateria mostra 0% sempre
+✅ Verifique divisor de tensão (70kΩ + 10kΩ)
+✅ Confirme conexão no pino A0
+✅ Botão on/off Desligado e CPU alimentada pelo usb
+✅ Ajuste constantes no código se necessário
+
+🤝 Contribuindo
+Contribuições são bem-vindas! Para contribuir:
+
+Fork o projeto
+Crie uma branch para sua feature (git checkout -b feature/MinhaFeature)
+Commit suas mudanças (git commit -m 'Adiciona MinhaFeature')
+Push para a branch (git push origin feature/MinhaFeature)
+Abra um Pull Request
+
+📝 Changelog
+
+v1.0.0 (2025-10-16)
+✨ Primeira versão estável
+✅ Display LCD 20x4 com números grandes
+✅ WiFi Manager integrado
+✅ OTA habilitado
+✅ Monitoramento de bateria
+✅ Tratamento robusto de erros
+✅ API REST completa
+📄 Licença
+Este projeto está sob a licença MIT. Veja o arquivo LICENSE para mais detalhes.
+
+👤 Autor
+Talis-dev
+
+GitHub: @Talis-dev
+🙏 Agradecimentos
+Comunidade ESP8266
+Biblioteca WiFiManager by tzapu
+Biblioteca LiquidCrystal_I2C by Frank de Brabander
+Inspiração em projetos industriais de posicionamento
+
+⭐ Se este projeto foi útil, deixe uma estrela!
+
+Desenvolvido com ❤️ para aplicações industriais
+
+
+## 📄 Arquivo LICENSE
+MIT License
+
+Copyright (c) 2025 Talis-dev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
