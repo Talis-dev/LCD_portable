@@ -115,7 +115,7 @@ void drawBigPosition(String position, int tunnel) {
   lcd.print(row);
   
   // Separador "-"
-  lcd.setCursor(row.length(), 1);
+  lcd.setCursor(row.length(), 2);
   lcd.print("_");
   
   // Número da coluna em GRANDE

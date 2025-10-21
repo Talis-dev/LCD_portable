@@ -223,6 +223,7 @@ Resposta:
   "device_id": "AA:BB:CC:DD:EE:FF",
   "ip": "192.168.1.150",
   "hostname": "LCD_MONITOR",
+  "ip_server": "http://192.168.1.100:3000",
   "ota_enabled": true
 }
 

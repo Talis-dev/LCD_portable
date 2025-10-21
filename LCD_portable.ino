@@ -6,6 +6,7 @@
 #include <ESP8266HTTPClient.h>
 #include <ArduinoJson.h>
 #include <ArduinoOTA.h>
+#include <EEPROM.h>
 
 // ==================== CONFIGURAÇÕES ====================
 #define LCD_ADDRESS 0x27
@@ -22,6 +23,10 @@
 
 #define OTA_HOSTNAME "LCD_MONITOR"
 #define OTA_PASSWORD "admin123"
+
+#define EEPROM_SIZE 512
+#define EEPROM_SERVER_URL_ADDR 0
+#define MAX_SERVER_URL_LENGTH 100
 
 // Estados do sistema
 enum SystemState {
@@ -56,7 +61,58 @@ const unsigned long BATTERY_CHECK_INTERVAL = 2000;
 const unsigned long WIFI_CHECK_INTERVAL = 3000;
 const unsigned long BATTERY_ALERT_INTERVAL = 30000;
 
+// ==================== FUNÇÕES DE EEPROM ====================
+void saveServerURL(String url) {
+  Serial.println("Salvando URL na EEPROM: " + url);
+  
+  // Limpar área de memória
+  for (int i = 0; i < MAX_SERVER_URL_LENGTH; i++) {
+    EEPROM.write(EEPROM_SERVER_URL_ADDR + i, 0);
+  }
+  
+  // Salvar tamanho da string
+  int urlLength = url.length();
+  if (urlLength > MAX_SERVER_URL_LENGTH - 1) {
+    urlLength = MAX_SERVER_URL_LENGTH - 1;
+  }
+  
+  // Salvar URL
+  for (int i = 0; i < urlLength; i++) {
+    EEPROM.write(EEPROM_SERVER_URL_ADDR + i, url[i]);
+  }
+  
+  // Adicionar terminador nulo
+  EEPROM.write(EEPROM_SERVER_URL_ADDR + urlLength, '\0');
+  
+  EEPROM.commit();
+  Serial.println("URL salva com sucesso!");
+}
 
+void loadServerURL() {
+  Serial.println("Carregando URL da EEPROM...");
+  
+  char buffer[MAX_SERVER_URL_LENGTH];
+  int i = 0;
+  
+  // Ler URL da EEPROM
+  while (i < MAX_SERVER_URL_LENGTH - 1) {
+    char c = EEPROM.read(EEPROM_SERVER_URL_ADDR + i);
+    if (c == '\0' || c == 255) { // 255 = memória vazia
+      break;
+    }
+    buffer[i] = c;
+    i++;
+  }
+  buffer[i] = '\0';
+  
+  // Verificar se há uma URL válida salva
+  if (i > 0 && (String(buffer).startsWith("http://") || String(buffer).startsWith("https://"))) {
+    serverURL = String(buffer);
+    Serial.println("URL carregada da EEPROM: " + serverURL);
+  } else {
+    Serial.println("Nenhuma URL válida encontrada. Usando padrão: " + serverURL);
+  }
+}
 
 // ==================== SETUP ====================//
 void setup() {
@@ -71,6 +127,10 @@ void setup() {
   lcd.begin();
   lcd.backlight();
   lcd.clear();
+  
+  // Inicializar EEPROM e carregar URL do servidor
+  EEPROM.begin(EEPROM_SIZE);
+  loadServerURL();
   
   checkWiFiReset();
   initBigChars();  
@@ -565,9 +625,39 @@ void handleButtonPress() {
   }
 }
 
+
+// ==================== CONFIGURAÇÃO CORS ====================
+void enableCORS() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  server.sendHeader("Access-Control-Max-Age", "3600");
+}
 // ==================== FUNÇÕES DE COMUNICAÇÃO ====================
+
 void setupWebServer() {
+
+
+  // ========== HANDLER PARA OPTIONS (PRE-FLIGHT) ==========
+  server.on("/position", HTTP_OPTIONS, []() {
+    enableCORS();
+    server.send(204); // No Content
+  });
+  
+  server.on("/config", HTTP_OPTIONS, []() {
+    enableCORS();
+    server.send(204);
+  });
+  
+  server.on("/status", HTTP_OPTIONS, []() {
+    enableCORS();
+    server.send(204);
+  });
+  
+
+
   server.on("/position", HTTP_POST, []() {
+    enableCORS(); // Adicionar CORS
     if (server.hasArg("plain")) {
       StaticJsonDocument<200> doc;
       DeserializationError error = deserializeJson(doc, server.arg("plain"));
@@ -597,16 +687,52 @@ void setupWebServer() {
   });
   
   server.on("/config", HTTP_POST, []() {
+    enableCORS(); // Adicionar CORS
     if (server.hasArg("plain")) {
       StaticJsonDocument<200> doc;
       DeserializationError error = deserializeJson(doc, server.arg("plain"));
       
       if (!error) {
         String newServerURL = doc["server_url"] | "";
-        if (newServerURL.length() > 0) {
+        if (newServerURL.length() > 0 && newServerURL.length() < MAX_SERVER_URL_LENGTH) {
           serverURL = newServerURL;
+          
+          // Salvar na EEPROM
+          saveServerURL(serverURL);
+          
+          // Exibir notificação no LCD
+          lcd.clear();
+          lcd.setCursor(1, 0);
+          lcd.print("SERVIDOR ATUALIZADO!");
+          lcd.setCursor(0, 1);
+          lcd.print("Nova URL:");
+          lcd.setCursor(0, 2);
+          
+          // Exibir URL (truncar se for muito grande)
+          String displayURL = serverURL;
+          if (displayURL.startsWith("http://")) {
+            displayURL = displayURL.substring(7);
+          } else if (displayURL.startsWith("https://")) {
+            displayURL = displayURL.substring(8);
+          }
+          
+          if (displayURL.length() > 20) {
+            lcd.print(displayURL.substring(0, 17) + "...");
+          } else {
+            lcd.print(displayURL);
+          }
+          
+          lcd.setCursor(0, 3);
+          lcd.print("Salvo na memoria!");
+          
+          beepSuccess();
+          delay(3000);
+          
+          // Restaurar display anterior
+          updateDisplay();
+          
           server.send(200, "application/json", "{\"status\":\"ok\"}");
-          Serial.println("Nova URL do servidor: " + serverURL);
+          Serial.println("Nova URL do servidor salva: " + serverURL);
           return;
         }
       }
@@ -615,6 +741,7 @@ void setupWebServer() {
   });
   
   server.on("/status", HTTP_GET, []() {
+    enableCORS(); // Adicionar CORS
     StaticJsonDocument<400> doc;
     doc["position"] = currentPosition;
     doc["tunel"] = currentTunnel;
@@ -626,6 +753,7 @@ void setupWebServer() {
     doc["device_id"] = WiFi.macAddress();
     doc["ip"] = WiFi.localIP().toString();
     doc["hostname"] = OTA_HOSTNAME;
+    doc["ip_server"] = serverURL;
     doc["ota_enabled"] = true;
     
     String response;
@@ -634,6 +762,7 @@ void setupWebServer() {
   });
   
   server.on("/", HTTP_GET, []() {
+    enableCORS(); // Adicionar CORS
     String html = "<!DOCTYPE html><html><head>";
     html += "<meta charset='UTF-8'>";
     html += "<meta name='viewport' content='width=device-width, initial-scale=1'>";
