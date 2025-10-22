@@ -3,7 +3,7 @@
 Sistema portátil baseado em ESP8266 para exibição de posições em display LCD 20x4 com comunicação WiFi para ambientes industriais.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-1.1.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.2.0-green.svg)
 ![ESP8266](https://img.shields.io/badge/ESP8266-compatible-orange.svg)
 
 ## 📋 Índice
@@ -38,16 +38,17 @@ Sistema desenvolvido para facilitar o posicionamento de operadores em túneis de
 - ✅ Interface web para status
 - ✅ **Keep-alive automático a cada 10s**
 - ✅ **Persistência de configuração do servidor (EEPROM)**
+- ✅ **Filtro avançado de bateria com EMA (Exponential Moving Average)**
 
 ## 🚀 Características
 
 ### Interface do Usuário
 
 ┌────────────────────────┐
-│TUNEL: 1 B:87%│ ← Túnel + Bateria
-│A-███ ███ W:72%│ ← Posição + WiFi
-│ ███ ███ │ ← Número grande
-│ OK=Finalizar│ ← Ação
+│TUNEL: 1 B:87%          │ ← Túnel + Bateria
+│  ███ ███ W:72%         │ ← Posição + WiFi
+│A-███ ███                │ ← Número grande
+│           OK=Finalizar │ ← Ação
 └────────────────────────┘
 
 ### Estados do Sistema
@@ -252,9 +253,16 @@ Resposta:
 
 Keep-Alive (Automático)
 
-**POST /keepalive** _(enviado automaticamente a cada 10s)_
+O dispositivo envia automaticamente dados de status a cada 10 segundos.
 
-O dispositivo envia automaticamente:
+**Endpoint do Servidor:**
+
+```
+POST http://seu-servidor:3000/keepalive
+Content-Type: application/json
+```
+
+**Payload enviado pelo ESP8266:**
 
 ```json
 {
@@ -273,8 +281,34 @@ O dispositivo envia automaticamente:
 }
 ```
 
+**Resposta esperada do servidor:**
+
+```json
+{
+  "status": "ok"
+}
+```
+
+**Exemplo de implementação (Node.js/Express):**
+
+```javascript
+app.post("/keepalive", (req, res) => {
+  const { device_id, position, battery, uptime } = req.body;
+
+  console.log(
+    `📡 Keep-alive: ${device_id} | Pos: ${position} | Bat: ${battery}% | Uptime: ${uptime}s`
+  );
+
+  // Atualizar status no banco de dados
+  updateDeviceStatus(device_id, req.body);
+
+  res.json({ status: "ok" });
+});
+```
+
 > 📡 **Não bloqueante**: O keep-alive não interrompe outras operações e possui timeout de 5s.  
-> ⏭️ **Inteligente**: Não envia durante OTA ou se WiFi estiver desconectado.
+> ⏭️ **Inteligente**: Não envia durante OTA ou se WiFi estiver desconectado.  
+> 🔁 **Intervalo**: 10 segundos (configurável via `KEEP_ALIVE_INTERVAL`)
 
 Página Web
 GET /
@@ -368,6 +402,11 @@ Bateria mostra 0% sempre
 ✅ Confirme conexão no pino A0
 ✅ Botão on/off Desligado e CPU alimentada pelo usb
 ✅ Ajuste constantes no código se necessário
+Bateria oscila muito no display
+✅ Sistema usa filtro EMA com 50 amostras - oscilações são normais se houver variação real de carga
+✅ Ajuste `BATTERY_EMA_ALPHA` (0.05-0.3) para maior/menor suavização
+✅ Verifique `battery_voltage` na API `/status` para tensão real filtrada
+✅ Use a tensão real para calibrar o divisor de tensão
 
 🤝 Contribuindo
 Contribuições são bem-vindas! Para contribuir:
@@ -379,6 +418,16 @@ Push para a branch (git push origin feature/MinhaFeature)
 Abra um Pull Request
 
 📝 Changelog
+
+### v1.2.0 (2025-10-22)
+
+✨ **Melhorias de estabilidade**
+
+- 🔋 Sistema avançado de leitura de bateria com filtro EMA
+- 📊 Coleta de 50 amostras por leitura para maior precisão
+- 🎯 Suavização de oscilações do ADC (alpha = 0.1)
+- 📈 Tensão real sem limitação na API para calibração precisa
+- ⚡ Otimização de delays (delayMicroseconds para não bloquear)
 
 ### v1.1.0 (2025-10-22)
 

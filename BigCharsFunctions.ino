@@ -111,7 +111,7 @@ void drawBigPosition(String position, int tunnel) {
   
   // ===== LINHA 1-2: LETRA + NÚMERO GRANDE =====
   // Letra da fileira
-  lcd.setCursor(0, 1);
+  lcd.setCursor(0, 2);
   lcd.print(row);
   
   // Separador "-"

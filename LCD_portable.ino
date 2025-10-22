@@ -56,12 +56,20 @@ bool batteryAlertShown = false;
 unsigned long lastBatteryAlert = 0;
 unsigned long lastKeepAlive = 0;
 
+// Filtro EMA para suavizar leitura da bateria
+float batteryVoltageFiltered = 0.0;
+bool batteryFilterInitialized = false;
+
 const unsigned long DEBOUNCE_DELAY = 200;
 const unsigned long SERVER_CHECK_INTERVAL = 5000;
 const unsigned long BATTERY_CHECK_INTERVAL = 2000;
 const unsigned long WIFI_CHECK_INTERVAL = 3000;
 const unsigned long BATTERY_ALERT_INTERVAL = 30000;
 const unsigned long KEEP_ALIVE_INTERVAL = 10000;
+
+// Configurações do filtro de bateria
+const int BATTERY_SAMPLE_COUNT = 50;        // Número de amostras por leitura
+const float BATTERY_EMA_ALPHA = 0.1;        // Fator de suavização (0.1 = muito suave)
 
 // ==================== FUNÇÕES DE EEPROM ====================
 void saveServerURL(String url) {
@@ -1066,25 +1074,57 @@ void waitForButtonConfirmation() {
 
 // ==================== FUNÇÕES DE BATERIA ====================
 float getBatteryVoltage() {
-  int sum = 0;
-  for (int i = 0; i < 10; i++) {
-    sum += analogRead(BATTERY_PIN);
-    delay(10);
-  }
-  int adcValue = sum / 10;
+  // Coletar múltiplas amostras para média mais precisa
+  unsigned long sum = 0;
+  int validSamples = 0;
   
+  for (int i = 0; i < BATTERY_SAMPLE_COUNT; i++) {
+    int reading = analogRead(BATTERY_PIN);
+    
+    // Filtrar leituras obviamente inválidas (ruído extremo)
+    if (reading >= 0 && reading <= ADC_MAX_VALUE) {
+      sum += reading;
+      validSamples++;
+    }
+    
+    delayMicroseconds(100); // Pequeno delay entre amostras
+  }
+  
+  // Calcular média das amostras válidas
+  if (validSamples == 0) {
+    validSamples = 1; // Evitar divisão por zero
+  }
+  float adcValue = (float)sum / (float)validSamples;
+  
+  // Converter ADC para tensão
   float voltage = (adcValue / ADC_MAX_VALUE) * 3.3;
   float batteryVoltage = voltage / VOLTAGE_DIVIDER_RATIO;
   
-  if (batteryVoltage < BATTERY_MIN_VOLTAGE) batteryVoltage = BATTERY_MIN_VOLTAGE;
-  if (batteryVoltage > BATTERY_MAX_VOLTAGE) batteryVoltage = BATTERY_MAX_VOLTAGE;
+  // Aplicar filtro EMA (Exponential Moving Average) para suavizar
+  if (!batteryFilterInitialized) {
+    // Primeira leitura: inicializar filtro
+    batteryVoltageFiltered = batteryVoltage;
+    batteryFilterInitialized = true;
+  } else {
+    // Aplicar filtro EMA: novo_valor = alpha * leitura + (1 - alpha) * valor_anterior
+    batteryVoltageFiltered = (BATTERY_EMA_ALPHA * batteryVoltage) + 
+                             ((1.0 - BATTERY_EMA_ALPHA) * batteryVoltageFiltered);
+  }
   
-  return batteryVoltage;
+  // Retornar tensão real filtrada SEM limitação (para calibração)
+  return batteryVoltageFiltered;
 }
 
 int getBatteryPercentage() {
   float voltage = getBatteryVoltage();
-  float percentage = ((voltage - BATTERY_MIN_VOLTAGE) / (BATTERY_MAX_VOLTAGE - BATTERY_MIN_VOLTAGE)) * 100.0;
+  
+  // Limitar tensão apenas para cálculo de porcentagem
+  float voltageForCalc = voltage;
+  if (voltageForCalc < BATTERY_MIN_VOLTAGE) voltageForCalc = BATTERY_MIN_VOLTAGE;
+  if (voltageForCalc > BATTERY_MAX_VOLTAGE) voltageForCalc = BATTERY_MAX_VOLTAGE;
+  
+  // Calcular porcentagem com tensão limitada
+  float percentage = ((voltageForCalc - BATTERY_MIN_VOLTAGE) / (BATTERY_MAX_VOLTAGE - BATTERY_MIN_VOLTAGE)) * 100.0;
   
   if (percentage > 100) percentage = 100;
   if (percentage < 0) percentage = 0;
