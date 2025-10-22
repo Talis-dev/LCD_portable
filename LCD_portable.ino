@@ -54,12 +54,14 @@ unsigned long lastBatteryCheck = 0;
 unsigned long lastWiFiCheck = 0;
 bool batteryAlertShown = false;
 unsigned long lastBatteryAlert = 0;
+unsigned long lastKeepAlive = 0;
 
 const unsigned long DEBOUNCE_DELAY = 200;
 const unsigned long SERVER_CHECK_INTERVAL = 5000;
 const unsigned long BATTERY_CHECK_INTERVAL = 2000;
 const unsigned long WIFI_CHECK_INTERVAL = 3000;
 const unsigned long BATTERY_ALERT_INTERVAL = 30000;
+const unsigned long KEEP_ALIVE_INTERVAL = 10000;
 
 // ==================== FUNÇÕES DE EEPROM ====================
 void saveServerURL(String url) {
@@ -368,6 +370,12 @@ void loop() {
         updateDisplay();
       }
     }
+  }
+  
+  // Keep-alive não bloqueante
+  if (millis() - lastKeepAlive > KEEP_ALIVE_INTERVAL) {
+    lastKeepAlive = millis();
+    sendKeepAlive();
   }
 }
 
@@ -917,6 +925,64 @@ void notifyServerComplete() {
     Serial.print("❌ Falha conexão: ");
     Serial.println(http.errorToString(httpCode));
     showErrorSimple("Servidor offline", 0);
+  }
+  
+  http.end();
+}
+
+// ==================== KEEP-ALIVE NÃO BLOQUEANTE ====================
+
+void sendKeepAlive() {
+  // Verificar se WiFi está conectado
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("⏭️ Keep-alive ignorado: WiFi desconectado");
+    return;
+  }
+  
+  // Não enviar durante OTA
+  if (currentState == STATE_OTA_UPDATE) {
+    Serial.println("⏭️ Keep-alive ignorado: OTA em andamento");
+    return;
+  }
+  
+  Serial.println("📡 Enviando keep-alive...");
+  
+  HTTPClient http;
+  String url = serverURL + "/keepalive";
+  
+  http.begin(wifiClient, url);
+  http.addHeader("Content-Type", "application/json");
+  http.setTimeout(5000); // Timeout curto para não bloquear
+  
+  // Montar JSON com os mesmos dados do /status
+  StaticJsonDocument<400> doc;
+  doc["device_id"] = WiFi.macAddress();
+  doc["position"] = currentPosition;
+  doc["tunel"] = currentTunnel;
+  doc["state"] = currentState;
+  doc["battery"] = getBatteryPercentage();
+  doc["battery_voltage"] = getBatteryVoltage();
+  doc["wifi_signal"] = getWiFiSignalQuality();
+  doc["wifi_connected"] = true;
+  doc["ip"] = WiFi.localIP().toString();
+  doc["hostname"] = OTA_HOSTNAME;
+  doc["timestamp"] = millis();
+  doc["uptime"] = millis() / 1000; // em segundos
+  
+  String requestBody;
+  serializeJson(doc, requestBody);
+  
+  // Enviar POST de forma não bloqueante
+  int httpCode = http.POST(requestBody);
+  
+  if (httpCode == HTTP_CODE_OK) {
+    Serial.println("✅ Keep-alive: OK");
+  } else if (httpCode > 0) {
+    Serial.print("⚠️ Keep-alive: HTTP ");
+    Serial.println(httpCode);
+  } else {
+    Serial.print("❌ Keep-alive: Falha - ");
+    Serial.println(http.errorToString(httpCode));
   }
   
   http.end();

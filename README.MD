@@ -3,7 +3,7 @@
 Sistema portátil baseado em ESP8266 para exibição de posições em display LCD 20x4 com comunicação WiFi para ambientes industriais.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-1.0.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.1.0-green.svg)
 ![ESP8266](https://img.shields.io/badge/ESP8266-compatible-orange.svg)
 
 ## 📋 Índice
@@ -36,17 +36,19 @@ Sistema desenvolvido para facilitar o posicionamento de operadores em túneis de
 - ✅ Portal de configuração WiFi
 - ✅ Tratamento robusto de erros
 - ✅ Interface web para status
+- ✅ **Keep-alive automático a cada 10s**
+- ✅ **Persistência de configuração do servidor (EEPROM)**
 
 ## 🚀 Características
 
 ### Interface do Usuário
-┌────────────────────────┐ 
-│TUNEL: 1           B:87%│ ← Túnel + Bateria 
-│A-███ ███          W:72%│ ← Posição + WiFi 
-│  ███ ███               │ ← Número grande 
-│            OK=Finalizar│ ← Ação 
-└────────────────────────┘
 
+┌────────────────────────┐
+│TUNEL: 1 B:87%│ ← Túnel + Bateria
+│A-███ ███ W:72%│ ← Posição + WiFi
+│ ███ ███ │ ← Número grande
+│ OK=Finalizar│ ← Ação
+└────────────────────────┘
 
 ### Estados do Sistema
 
@@ -67,42 +69,42 @@ Sistema desenvolvido para facilitar o posicionamento de operadores em túneis de
 
 ### Componentes
 
-| Componente | Especificação | Quantidade |
-|------------|---------------|------------|
-| ESP8266 | NodeMCU v1.0 ou similar | 1 |
-| LCD 20x4 | Com módulo I2C (PCF8574) | 1 |
-| Buzzer | Ativo 5V | 1 |
-| Botão | Push button (normalmente aberto) | 1 |
-| Bateria | 2x 18650 (7.4V nominal) | 2 |
-| Regulador | Step-down 5V 3A | 1 |
-| Resistores | 70kΩ e 10kΩ (divisor tensão) | 2 |
+| Componente | Especificação                    | Quantidade |
+| ---------- | -------------------------------- | ---------- |
+| ESP8266    | NodeMCU v1.0 ou similar          | 1          |
+| LCD 20x4   | Com módulo I2C (PCF8574)         | 1          |
+| Buzzer     | Ativo 5V                         | 1          |
+| Botão      | Push button (normalmente aberto) | 1          |
+| Bateria    | 2x 18650 (7.4V nominal)          | 2          |
+| Regulador  | Step-down 5V 3A                  | 1          |
+| Resistores | 70kΩ e 10kΩ (divisor tensão)     | 2          |
 
 ### Pinagem ESP8266
 
-ESP8266 NodeMCU → Componente ───────────────────────────────── D1 (GPIO5) → LCD SCL D2 
+ESP8266 NodeMCU → Componente ───────────────────────────────── D1 (GPIO5) → LCD SCL D2
 (GPIO4) → LCD SDA D5
-(GPIO14) → Buzzer D6 
-(GPIO12) → Botão OK 
+(GPIO14) → Buzzer D6
+(GPIO12) → Botão OK
 A0 → Sensor Bateria 3.3V/5V → VCC Componentes GND → GND Comum
-
 
 ## 🔌 Esquema de Conexão
 
 ### LCD I2C
+
 ESP8266 → LCD I2C ─────────────────
 D2 (GPIO4) → SDA
-D1 (GPIO5) → SCL 
-5V → VCC 
+D1 (GPIO5) → SCL
+5V → VCC
 GND → GND
 
 ### Sensor de Bateria (Divisor de Tensão)
-Bateria(+) ──┬─── 70kΩ ─────┬─── A0 (ESP8266) 
-             │ VCC(8V) 10kΩ │ GND
+
+Bateria(+) ──┬─── 70kΩ ─────┬─── A0 (ESP8266)
+│ VCC(8V) 10kΩ │ GND
 
 ### Buzzer e Botão
 
 D5 (GPIO14) ─── Buzzer(+) ─── GND D6 (GPIO12) ─── Botão ─── GND (com pull-up interno)
-
 
 ## 📦 Instalação
 
@@ -116,8 +118,10 @@ Instale as bibliotecas necessárias via **Library Manager**:
 - **ArduinoJson** by Benoit Blanchon (v6.21.3+)
 - **ESP8266HTTPClient** (incluída no core)
 - **ArduinoOTA** (incluída no core)
+- **EEPROM** (incluída no core ESP8266)
 
 ### 2. Configurar ESP8266 Core
+
 File → Preferences → Additional Board Manager URLs
 Adicione:
 http://arduino.esp8266.com/stable/package_esp8266com_index.json
@@ -138,11 +142,12 @@ git clone https://github.com/Talis-dev/LCD-portable-position-system.git
 cd LCD-portable-position-system
 
 LCD_portable/
-├── LCD_portable.ino          # Arquivo principal
-├── BigChars.ino              # Definição de caracteres customizados
-└── BigCharsFunctions.ino     # Funções de renderização números grandes
+├── LCD_portable.ino # Arquivo principal
+├── BigChars.ino # Definição de caracteres customizados
+└── BigCharsFunctions.ino # Funções de renderização números grandes
 
 ### 6. Compilar e Upload
+
 Abra LCD_portable.ino no Arduino IDE
 Conecte o ESP8266 via USB
 Selecione a porta COM correta
@@ -161,17 +166,35 @@ Segure o botão OK por 5 segundos
 O display mostrará: "Resetando WiFi..."
 As configurações serão apagadas
 O dispositivo reiniciará em modo AP
-Configuração do Servidor
-Edite no código:
-String serverURL = "http://192.168.1.100:3000";
 
-Ou via API (após conectado):
-bash
+### Configuração do Servidor
+
+**Padrão inicial** (editável no código):
+
+```cpp
+String serverURL = "http://192.168.1.100:3000";
+```
+
+**Via API** (após conectado):
+
+```bash
 curl -X POST http://IP_DO_ESP/config \
   -H "Content-Type: application/json" \
   -d '{"server_url":"http://seu-servidor:3000"}'
+```
 
-  OTA (Atualização via WiFi)
+> 💾 **Persistência automática**: A URL configurada via API é salva na EEPROM e carregada automaticamente nas próximas inicializações.
+
+**Feedback visual**: Ao atualizar o servidor via API, o LCD exibe:
+
+```
+SERVIDOR ATUALIZADO!
+Nova URL:
+192.168.1.100:3000
+Salvo na memoria!
+```
+
+OTA (Atualização via WiFi)
 Via Arduino IDE:
 Tools → Port → Selecione "LCD_MONITOR at IP"
 Sketch → Upload (Ctrl+U)
@@ -189,14 +212,14 @@ POST /position
 Content-Type: application/json
 
 {
-  "position": "A-5",
-  "tunel": 1
+"position": "A-5",
+"tunel": 1
 }
 
 Resposta:
 {
-  "status": "ok",
-  "message": "Position received"
+"status": "ok",
+"message": "Position received"
 }
 
 Configurar Servidor
@@ -205,7 +228,7 @@ POST /config
 Content-Type: application/json
 
 {
-  "server_url": "http://192.168.1.100:3000"
+"server_url": "http://192.168.1.100:3000"
 }
 
 Status do Dispositivo
@@ -213,6 +236,29 @@ GET /status
 
 Resposta:
 {
+"position": "A-5",
+"tunel": 1,
+"state": 1,
+"battery": 87,
+"battery_voltage": 7.6,
+"wifi_signal": 72,
+"wifi_connected": true,
+"device_id": "AA:BB:CC:DD:EE:FF",
+"ip": "192.168.1.150",
+"hostname": "LCD_MONITOR",
+"ip_server": "http://192.168.1.100:3000",
+"ota_enabled": true
+}
+
+Keep-Alive (Automático)
+
+**POST /keepalive** _(enviado automaticamente a cada 10s)_
+
+O dispositivo envia automaticamente:
+
+```json
+{
+  "device_id": "AA:BB:CC:DD:EE:FF",
   "position": "A-5",
   "tunel": 1,
   "state": 1,
@@ -220,12 +266,15 @@ Resposta:
   "battery_voltage": 7.6,
   "wifi_signal": 72,
   "wifi_connected": true,
-  "device_id": "AA:BB:CC:DD:EE:FF",
   "ip": "192.168.1.150",
   "hostname": "LCD_MONITOR",
-  "ip_server": "http://192.168.1.100:3000",
-  "ota_enabled": true
+  "timestamp": 123456,
+  "uptime": 123
 }
+```
+
+> 📡 **Não bloqueante**: O keep-alive não interrompe outras operações e possui timeout de 5s.  
+> ⏭️ **Inteligente**: Não envia durante OTA ou se WiFi estiver desconectado.
 
 Página Web
 GET /
@@ -245,24 +294,25 @@ OTA: ✅ Habilitado
 
 LCD_portable/
 │
-├── LCD_portable.ino          # Código principal
-│   ├── Setup e Loop
-│   ├── WiFi Manager
-│   ├── OTA
-│   ├── Web Server
-│   ├── Tratamento de botões
-│   └── Monitoramento bateria/WiFi
+├── LCD_portable.ino # Código principal
+│ ├── Setup e Loop
+│ ├── WiFi Manager
+│ ├── OTA
+│ ├── Web Server
+│ ├── Tratamento de botões
+│ └── Monitoramento bateria/WiFi
 │
-├── BigChars.ino              # Caracteres customizados
-│   ├── Segmentos LCD (8 chars)
-│   └── initBigChars()
+├── BigChars.ino # Caracteres customizados
+│ ├── Segmentos LCD (8 chars)
+│ └── initBigChars()
 │
-└── BigCharsFunctions.ino     # Renderização
-    ├── Números 0-9 (grandes)
-    ├── printBigNumber()
-    └── drawBigPosition()
+└── BigCharsFunctions.ino # Renderização
+├── Números 0-9 (grandes)
+├── printBigNumber()
+└── drawBigPosition()
 
 ### 💡 Uso
+
 Fluxo Normal
 Ligar dispositivo → Mostra splash screen
 Conecta WiFi → Solicita última posição
@@ -271,10 +321,10 @@ Operador posiciona → Realiza trabalho
 Pressiona OK → Envia confirmação ao servidor
 Aguarda nova posição → Volta ao estado READY
 Tratamento de Erros
-Servidor Offline   
+Servidor Offline
 
 1. ENVIANDO DADOS AO
-        SERVIDOR...
+   SERVIDOR...
    Pos: A-5 Tunel: 1
 
 2. !!! ATENCAO !!!
@@ -283,17 +333,17 @@ Servidor Offline
 
 3. DAR ENTRADA MANUAL
    Pos: A-5 Tunel: 1
-   Pres. OK p/continuar 
+   Pres. OK p/continuar
 
    WiFi Desconectado
-Sistema tenta reconectar automaticamente a cada 30s
-Alertas visuais e sonoros
-Instruções para entrada manual
-Bateria Baixa (<25%)
+   Sistema tenta reconectar automaticamente a cada 30s
+   Alertas visuais e sonoros
+   Instruções para entrada manual
+   Bateria Baixa (<25%)
 
 !!! ATENCAO !!!
 BATERIA BAIXA
-     23%
+23%
 Recarregue logo!
 
 ### 🔧 Troubleshooting
@@ -330,16 +380,27 @@ Abra um Pull Request
 
 📝 Changelog
 
-v1.0.0 (2025-10-16)
+### v1.1.0 (2025-10-22)
+
+✨ **Novas funcionalidades**
+
+- 💾 Persistência de configuração do servidor em EEPROM
+- 📡 Keep-alive automático não bloqueante (10s)
+- 🔔 Notificação visual ao atualizar servidor
+- 🔄 Carregamento automático do IP salvo na inicialização
+
+### v1.0.0 (2025-10-16)
+
 ✨ Primeira versão estável
-✅ Display LCD 20x4 com números grandes
-✅ WiFi Manager integrado
-✅ OTA habilitado
-✅ Monitoramento de bateria
-✅ Tratamento robusto de erros
-✅ API REST completa
-📄 Licença
-Este projeto está sob a licença MIT. Veja o arquivo LICENSE para mais detalhes.
+
+- ✅ Display LCD 20x4 com números grandes
+- ✅ WiFi Manager integrado
+- ✅ OTA habilitado
+- ✅ Monitoramento de bateria
+- ✅ Tratamento robusto de erros
+- ✅ API REST completa
+  📄 Licença
+  Este projeto está sob a licença MIT. Veja o arquivo LICENSE para mais detalhes.
 
 👤 Autor
 Talis-dev
@@ -355,8 +416,8 @@ Inspiração em projetos industriais de posicionamento
 
 Desenvolvido com ❤️ para aplicações industriais
 
-
 ## 📄 Arquivo LICENSE
+
 MIT License
 
 Copyright (c) 2025 Talis-dev
