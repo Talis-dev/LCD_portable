@@ -3,7 +3,7 @@
 Sistema portátil baseado em ESP8266 para exibição de posições em display LCD 20x4 com comunicação WiFi para ambientes industriais.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Version](https://img.shields.io/badge/version-1.2.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.3.0-green.svg)
 ![ESP8266](https://img.shields.io/badge/ESP8266-compatible-orange.svg)
 
 ## 📋 Índice
@@ -37,6 +37,7 @@ Sistema desenvolvido para facilitar o posicionamento de operadores em túneis de
 - ✅ Tratamento robusto de erros
 - ✅ Interface web para status
 - ✅ **Keep-alive automático a cada 10s**
+- ✅ **Webhook configurável para keep-alive**
 - ✅ **Persistência de configuração do servidor (EEPROM)**
 - ✅ **Filtro avançado de bateria com EMA (Exponential Moving Average)**
 
@@ -45,10 +46,10 @@ Sistema desenvolvido para facilitar o posicionamento de operadores em túneis de
 ### Interface do Usuário
 
 ┌────────────────────────┐
-│TUNEL: 1 B:87%          │ ← Túnel + Bateria
-│  ███ ███ W:72%         │ ← Posição + WiFi
-│A-███ ███                │ ← Número grande
-│           OK=Finalizar │ ← Ação
+│TUNEL: 1 B:87% │ ← Túnel + Bateria
+│ ███ ███ W:72% │ ← Posição + WiFi
+│A-███ ███ │ ← Número grande
+│ OK=Finalizar │ ← Ação
 └────────────────────────┘
 
 ### Estados do Sistema
@@ -248,8 +249,39 @@ Resposta:
 "ip": "192.168.1.150",
 "hostname": "LCD_MONITOR",
 "ip_server": "http://192.168.1.100:3000",
+"keepalive_webhook": "http://192.168.1.100:3000/keepalive",
 "ota_enabled": true
 }
+
+Configurar Webhook Keep-Alive
+
+**POST /keepalive-webhook**
+
+```json
+{
+  "webhook_url": "https://webhook.site/seu-endpoint"
+}
+```
+
+**Resetar para padrão (usar serverURL/keepalive):**
+
+```json
+{
+  "webhook_url": ""
+}
+```
+
+**Resposta:**
+
+```json
+{
+  "status": "ok"
+}
+```
+
+> 💾 **Persistente**: O webhook é salvo na EEPROM e carregado automaticamente.  
+> 🔔 **Notificação visual**: LCD mostra confirmação ao configurar.  
+> 🎯 **Flexível**: Permite usar webhooks externos (Discord, Slack, webhook.site, etc.)
 
 Keep-Alive (Automático)
 
@@ -308,7 +340,8 @@ app.post("/keepalive", (req, res) => {
 
 > 📡 **Não bloqueante**: O keep-alive não interrompe outras operações e possui timeout de 5s.  
 > ⏭️ **Inteligente**: Não envia durante OTA ou se WiFi estiver desconectado.  
-> 🔁 **Intervalo**: 10 segundos (configurável via `KEEP_ALIVE_INTERVAL`)
+> 🔁 **Intervalo**: 10 segundos (configurável via `KEEP_ALIVE_INTERVAL`)  
+> 🔗 **Webhook configurável**: Use o endpoint `/keepalive-webhook` para definir URL personalizada
 
 Página Web
 GET /
@@ -418,6 +451,17 @@ Push para a branch (git push origin feature/MinhaFeature)
 Abra um Pull Request
 
 📝 Changelog
+
+### v1.3.0 (2025-10-22)
+
+✨ **Webhook configurável para keep-alive**
+
+- 🔗 Endpoint `/keepalive-webhook` para configurar URL personalizada
+- 💾 Persistência do webhook em EEPROM (endereço separado)
+- 🎯 Suporte para webhooks externos (Discord, Slack, webhook.site, etc.)
+- 🔔 Notificação visual no LCD ao configurar webhook
+- 🔄 Permite resetar ao padrão (serverURL/keepalive)
+- 📡 Webhook exibido no endpoint `/status`
 
 ### v1.2.0 (2025-10-22)
 

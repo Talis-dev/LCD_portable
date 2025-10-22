@@ -26,7 +26,9 @@
 
 #define EEPROM_SIZE 512
 #define EEPROM_SERVER_URL_ADDR 0
+#define EEPROM_KEEPALIVE_URL_ADDR 100
 #define MAX_SERVER_URL_LENGTH 100
+#define MAX_KEEPALIVE_URL_LENGTH 150
 
 // Estados do sistema
 enum SystemState {
@@ -46,6 +48,7 @@ WiFiClient wifiClient;
 String currentPosition = "";
 int currentTunnel = 1;
 String serverURL = "http://192.168.1.100:3000";
+String keepAliveWebhookURL = ""; // URL webhook keep-alive (vazio = usar serverURL/keepalive)
 SystemState currentState = STATE_READY;
 bool buttonPressed = false;
 unsigned long lastButtonPress = 0;
@@ -124,6 +127,58 @@ void loadServerURL() {
   }
 }
 
+void saveKeepAliveWebhookURL(String url) {
+  Serial.println("Salvando webhook keep-alive na EEPROM: " + url);
+  
+  // Limpar área de memória
+  for (int i = 0; i < MAX_KEEPALIVE_URL_LENGTH; i++) {
+    EEPROM.write(EEPROM_KEEPALIVE_URL_ADDR + i, 0);
+  }
+  
+  // Salvar URL
+  int urlLength = url.length();
+  if (urlLength > MAX_KEEPALIVE_URL_LENGTH - 1) {
+    urlLength = MAX_KEEPALIVE_URL_LENGTH - 1;
+  }
+  
+  for (int i = 0; i < urlLength; i++) {
+    EEPROM.write(EEPROM_KEEPALIVE_URL_ADDR + i, url[i]);
+  }
+  
+  // Adicionar terminador nulo
+  EEPROM.write(EEPROM_KEEPALIVE_URL_ADDR + urlLength, '\0');
+  
+  EEPROM.commit();
+  Serial.println("Webhook keep-alive salvo com sucesso!");
+}
+
+void loadKeepAliveWebhookURL() {
+  Serial.println("Carregando webhook keep-alive da EEPROM...");
+  
+  char buffer[MAX_KEEPALIVE_URL_LENGTH];
+  int i = 0;
+  
+  // Ler URL da EEPROM
+  while (i < MAX_KEEPALIVE_URL_LENGTH - 1) {
+    char c = EEPROM.read(EEPROM_KEEPALIVE_URL_ADDR + i);
+    if (c == '\0' || c == 255) { // 255 = memória vazia
+      break;
+    }
+    buffer[i] = c;
+    i++;
+  }
+  buffer[i] = '\0';
+  
+  // Verificar se há uma URL válida salva
+  if (i > 0 && (String(buffer).startsWith("http://") || String(buffer).startsWith("https://"))) {
+    keepAliveWebhookURL = String(buffer);
+    Serial.println("Webhook keep-alive carregado: " + keepAliveWebhookURL);
+  } else {
+    Serial.println("Nenhum webhook configurado. Usando padrão: serverURL/keepalive");
+    keepAliveWebhookURL = "";
+  }
+}
+
 // ==================== SETUP ====================//
 void setup() {
   Serial.begin(115200);
@@ -141,6 +196,7 @@ void setup() {
   // Inicializar EEPROM e carregar URL do servidor
   EEPROM.begin(EEPROM_SIZE);
   loadServerURL();
+  loadKeepAliveWebhookURL();
   
   checkWiFiReset();
   initBigChars();  
@@ -665,6 +721,11 @@ void setupWebServer() {
     server.send(204);
   });
   
+  server.on("/keepalive-webhook", HTTP_OPTIONS, []() {
+    enableCORS();
+    server.send(204);
+  });
+  
   server.on("/status", HTTP_OPTIONS, []() {
     enableCORS();
     server.send(204);
@@ -756,6 +817,68 @@ void setupWebServer() {
     server.send(400, "application/json", "{\"status\":\"error\"}");
   });
   
+  server.on("/keepalive-webhook", HTTP_POST, []() {
+    enableCORS();
+    if (server.hasArg("plain")) {
+      StaticJsonDocument<200> doc;
+      DeserializationError error = deserializeJson(doc, server.arg("plain"));
+      
+      if (!error) {
+        String newWebhookURL = doc["webhook_url"] | "";
+        
+        // Permitir vazio para resetar ao padrão
+        if (newWebhookURL.length() == 0 || 
+            (newWebhookURL.length() < MAX_KEEPALIVE_URL_LENGTH && 
+             (newWebhookURL.startsWith("http://") || newWebhookURL.startsWith("https://")))) {
+          
+          keepAliveWebhookURL = newWebhookURL;
+          saveKeepAliveWebhookURL(keepAliveWebhookURL);
+          
+          // Exibir notificação no LCD
+          lcd.clear();
+          lcd.setCursor(0, 0);
+          lcd.print("WEBHOOK KEEP-ALIVE");
+          lcd.setCursor(3, 1);
+          
+          if (newWebhookURL.length() == 0) {
+            lcd.print("RESETADO!");
+            lcd.setCursor(0, 2);
+            lcd.print("Usando padrao");
+          } else {
+            lcd.print("ATUALIZADO!");
+            lcd.setCursor(0, 2);
+            
+            // Exibir URL (truncar se for muito grande)
+            String displayURL = newWebhookURL;
+            if (displayURL.startsWith("http://")) {
+              displayURL = displayURL.substring(7);
+            } else if (displayURL.startsWith("https://")) {
+              displayURL = displayURL.substring(8);
+            }
+            
+            if (displayURL.length() > 20) {
+              lcd.print(displayURL.substring(0, 17) + "...");
+            } else {
+              lcd.print(displayURL);
+            }
+          }
+          
+          lcd.setCursor(0, 3);
+          lcd.print("Salvo na memoria!");
+          
+          beepSuccess();
+          delay(3000);
+          updateDisplay();
+          
+          server.send(200, "application/json", "{\"status\":\"ok\"}");
+          Serial.println("Webhook keep-alive salvo: " + (newWebhookURL.length() > 0 ? newWebhookURL : "[padrão]"));
+          return;
+        }
+      }
+    }
+    server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Invalid webhook URL\"}");
+  });
+  
   server.on("/status", HTTP_GET, []() {
     enableCORS(); // Adicionar CORS
     StaticJsonDocument<400> doc;
@@ -770,6 +893,7 @@ void setupWebServer() {
     doc["ip"] = WiFi.localIP().toString();
     doc["hostname"] = OTA_HOSTNAME;
     doc["ip_server"] = serverURL;
+    doc["keepalive_webhook"] = keepAliveWebhookURL.length() > 0 ? keepAliveWebhookURL : serverURL + "/keepalive";
     doc["ota_enabled"] = true;
     
     String response;
@@ -956,7 +1080,8 @@ void sendKeepAlive() {
   Serial.println("📡 Enviando keep-alive...");
   
   HTTPClient http;
-  String url = serverURL + "/keepalive";
+  // Usar webhook configurado ou padrão serverURL/keepalive
+  String url = keepAliveWebhookURL.length() > 0 ? keepAliveWebhookURL : serverURL + "/keepalive";
   
   http.begin(wifiClient, url);
   http.addHeader("Content-Type", "application/json");
