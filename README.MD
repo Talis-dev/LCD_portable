@@ -344,18 +344,33 @@ app.post("/keepalive", (req, res) => {
 > 🔗 **Webhook configurável**: Use o endpoint `/keepalive-webhook` para definir URL personalizada
 
 Página Web
-GET /
-Interface web com informações do dispositivo:
 
+**GET /**
+
+Interface web interativa com **atualização automática a cada 2 segundos**:
+
+```
 📟 LCD Monitor
+
 Device ID: C8:C9:A3:54:F9:9A
-IP: 192.168.3.246
+IP Local: 192.168.3.246
 Hostname: LCD_MONITOR
+Servidor: http://192.168.3.200:3000
+Webhook Keep-Alive: Padrão (ou URL configurada)
 Posição Atual: A-12
 Túnel: 1
-Bateria: 97%
-WiFi: 100%
+Bateria: 97% (atualiza em tempo real)
+Tensão (Calibração): 7.85V (atualiza em tempo real)
+Sinal WiFi: 100% (atualiza em tempo real)
+Uptime: 3456s (atualiza em tempo real)
 OTA: ✅ Habilitado
+
+Atualização automática a cada 2s | v1.3.0
+```
+
+> 🔄 **Atualização automática**: Busca `/status` via JavaScript a cada 2s  
+> 🔋 **Tensão em tempo real**: Útil para calibração do divisor de tensão  
+> 📊 **Monitoramento completo**: Todos os dados do dispositivo em uma página
 
 ### 📁 Estrutura do Projeto
 
@@ -454,7 +469,7 @@ Abra um Pull Request
 
 ### v1.3.0 (2025-10-22)
 
-✨ **Webhook configurável para keep-alive**
+✨ **Webhook configurável e interface web aprimorada**
 
 - 🔗 Endpoint `/keepalive-webhook` para configurar URL personalizada
 - 💾 Persistência do webhook em EEPROM (endereço separado)
@@ -462,6 +477,10 @@ Abra um Pull Request
 - 🔔 Notificação visual no LCD ao configurar webhook
 - 🔄 Permite resetar ao padrão (serverURL/keepalive)
 - 📡 Webhook exibido no endpoint `/status`
+- 🌐 **Interface web com atualização automática a cada 2s**
+- 🔋 **Tensão da bateria em tempo real na página web (útil para calibração)**
+- 📊 Novos campos: servidor, webhook, uptime
+- 🎨 Visual aprimorado com cores diferentes para bateria e tensão
 
 ### v1.2.0 (2025-10-22)
 
