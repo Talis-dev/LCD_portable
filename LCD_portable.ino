@@ -319,11 +319,7 @@ void setup() {
   
   setupOTA();
   setupWebServer();
-  
-  if (WiFi.status() == WL_CONNECTED) {
-    requestLastPosition();
-  }
-  
+
   Serial.println("Sistema inicializado!");
   Serial.println("OTA Habilitado - Hostname: " + String(OTA_HOSTNAME));
   updateDisplay();
@@ -731,6 +727,10 @@ void setupWebServer() {
     server.send(204);
   });
   
+  server.on("/cancel", HTTP_OPTIONS, []() {
+    enableCORS();
+    server.send(204);
+  });
 
 
   server.on("/position", HTTP_POST, []() {
@@ -879,6 +879,29 @@ void setupWebServer() {
     server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Invalid webhook URL\"}");
   });
   
+  server.on("/cancel", HTTP_POST, []() {
+    enableCORS();
+    
+    // Limpar posição e voltar ao estado de espera
+    currentPosition = "";
+    currentTunnel = 1;
+    currentState = STATE_WAITING;
+    
+    // Exibir notificação no LCD
+    lcd.clear();
+    lcd.setCursor(3, 1);
+    lcd.print("POSICIONAMENTO");
+    lcd.setCursor(5, 2);
+    lcd.print("CANCELADO!");
+    
+    beepCancel();
+    delay(2000);
+    updateDisplay();
+    
+    server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Position cancelled\"}");
+    Serial.println("Posicionamento cancelado - voltando ao estado de espera");
+  });
+  
   server.on("/status", HTTP_GET, []() {
     enableCORS(); // Adicionar CORS
     StaticJsonDocument<400> doc;
@@ -962,9 +985,10 @@ void requestLastPosition() {
   
   currentState = STATE_REQUESTING;
   showMessage("SOLICITANDO", "Ultima Posicao...");
-  
+  delay(500);
+
   HTTPClient http;
-  String url = serverURL + "/get_position?device_id=" + WiFi.macAddress();
+  String url = serverURL + "/api/lcd/get-position?device_id=" + WiFi.macAddress();
   
   Serial.println("Solicitando posição: " + url);
   
@@ -1037,7 +1061,7 @@ void notifyServerComplete() {
   lcd.print(currentTunnel);
   
   HTTPClient http;
-  String url = serverURL + "/complete";
+  String url = serverURL + "/api/lcd/complete";
   
   Serial.println("Enviando notificação para: " + url);
   
@@ -1045,11 +1069,13 @@ void notifyServerComplete() {
   http.addHeader("Content-Type", "application/json");
   http.setTimeout(10000); // Timeout de 10 segundos
   
-  StaticJsonDocument<200> doc;
+  StaticJsonDocument<300> doc;
   doc["device_id"] = WiFi.macAddress();
   doc["position"] = currentPosition;
   doc["tunel"] = currentTunnel;
   doc["timestamp"] = millis();
+  doc["battery"] = getBatteryPercentage();
+  doc["wifi_signal"] = getWiFiSignalQuality();
   
   String requestBody;
   serializeJson(doc, requestBody);

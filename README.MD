@@ -208,50 +208,81 @@ Alterar Senha OTA:
 
 ### 🌐 API Endpoints
 
-Receber Nova Posição
+#### Endpoints do ESP8266 (Recebe comandos)
 
+**Receber Nova Posição**
+
+```http
 POST /position
 Content-Type: application/json
+```
 
+**Request:**
+
+```json
 {
-"position": "A-5",
-"tunel": 1
+  "position": "A-5",
+  "tunel": 1
 }
+```
 
-Resposta:
+**Response:**
+
+```json
 {
-"status": "ok",
-"message": "Position received"
+  "status": "ok",
+  "message": "Position received"
 }
+```
 
-Configurar Servidor
+**Configurar URL do Servidor**
 
+```http
 POST /config
 Content-Type: application/json
+```
 
+**Request:**
+
+```json
 {
-"server_url": "http://192.168.1.100:3000"
+  "server_url": "http://192.168.1.100:3000"
 }
+```
 
-Status do Dispositivo
+**Response:**
+
+```json
+{
+  "status": "ok"
+}
+```
+
+**Status do Dispositivo**
+
+```http
 GET /status
+```
 
-Resposta:
+**Response:**
+
+```json
 {
-"position": "A-5",
-"tunel": 1,
-"state": 1,
-"battery": 87,
-"battery_voltage": 7.6,
-"wifi_signal": 72,
-"wifi_connected": true,
-"device_id": "AA:BB:CC:DD:EE:FF",
-"ip": "192.168.1.150",
-"hostname": "LCD_MONITOR",
-"ip_server": "http://192.168.1.100:3000",
-"keepalive_webhook": "http://192.168.1.100:3000/keepalive",
-"ota_enabled": true
+  "position": "A-5",
+  "tunel": 1,
+  "state": 1,
+  "battery": 87,
+  "battery_voltage": 7.6,
+  "wifi_signal": 72,
+  "wifi_connected": true,
+  "device_id": "AA:BB:CC:DD:EE:FF",
+  "ip": "192.168.1.150",
+  "hostname": "LCD_MONITOR",
+  "ip_server": "http://192.168.1.100:3000",
+  "keepalive_webhook": "http://192.168.1.100:3000/keepalive",
+  "ota_enabled": true
 }
+```
 
 Configurar Webhook Keep-Alive
 
@@ -283,7 +314,134 @@ Configurar Webhook Keep-Alive
 > 🔔 **Notificação visual**: LCD mostra confirmação ao configurar.  
 > 🎯 **Flexível**: Permite usar webhooks externos (Discord, Slack, webhook.site, etc.)
 
-Keep-Alive (Automático)
+**Cancelar Posicionamento**
+
+**POST /cancel**
+
+Cancela o posicionamento atual e volta o dispositivo ao estado de espera (WAITING).
+
+**Request:**
+
+```json
+{}
+```
+
+**Response:**
+
+```json
+{
+  "status": "ok",
+  "message": "Position cancelled"
+}
+```
+
+> ⚠️ **Efeito**: Limpa `currentPosition` e `currentTunnel`, volta para `STATE_WAITING`.  
+> 🔔 **Notificação**: LCD exibe "POSICIONAMENTO CANCELADO!" por 2 segundos.  
+> 📡 **Uso**: Permite servidor cancelar tarefas remotamente.
+
+---
+
+#### Endpoints do Servidor (Chamados pelo ESP8266)
+
+**Solicitar Última Posição**
+
+O ESP8266 chama este endpoint ao pressionar o botão OK no estado READY.
+
+```http
+GET http://seu-servidor:3000/get_position?device_id=AA:BB:CC:DD:EE:FF
+```
+
+**Response esperada:**
+
+```json
+{
+  "position": "A-5",
+  "tunel": 1
+}
+```
+
+> 📝 Se não houver posição, retorne `position` vazio:
+
+```json
+{
+  "position": "",
+  "tunel": 1
+}
+```
+
+**Exemplo (Node.js/Express):**
+
+```javascript
+app.get("/get_position", (req, res) => {
+  const { device_id } = req.query;
+
+  // Buscar última posição não atendida no banco
+  const position = getNextPosition(device_id);
+
+  if (position) {
+    res.json({
+      position: position.code, // Ex: "A-5"
+      tunel: position.tunnel, // Ex: 1
+    });
+  } else {
+    res.json({
+      position: "",
+      tunel: 1,
+    });
+  }
+});
+```
+
+**Confirmar Finalização**
+
+O ESP8266 chama este endpoint ao pressionar OK após posicionamento.
+
+```http
+POST http://seu-servidor:3000/complete
+Content-Type: application/json
+```
+
+**Request enviado pelo ESP:**
+
+```json
+{
+  "device_id": "AA:BB:CC:DD:EE:FF",
+  "position": "A-5",
+  "tunel": 1,
+  "timestamp": 123456
+}
+```
+
+**Response esperada:**
+
+```json
+{
+  "status": "ok"
+}
+```
+
+**Exemplo (Node.js/Express):**
+
+```javascript
+app.post("/complete", (req, res) => {
+  const { device_id, position, tunel, timestamp } = req.body;
+
+  console.log(
+    `✅ Posicionamento completo: ${device_id} | ${position} | T${tunel}`
+  );
+
+  // Marcar posição como concluída no banco
+  markPositionComplete(device_id, position, tunel, timestamp);
+
+  res.json({ status: "ok" });
+});
+```
+
+> ⚠️ **Importante**: Se o servidor não responder ou retornar erro, o ESP8266 exibirá instruções para entrada manual no LCD.
+
+---
+
+**Keep-Alive (Automático)**
 
 O dispositivo envia automaticamente dados de status a cada 10 segundos.
 
