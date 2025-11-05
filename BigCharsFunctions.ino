@@ -93,7 +93,7 @@ void printBigNumber(char digit, int col, int row) {
 
 // ==================== FUNÇÃO DE EXIBIÇÃO COMPLETA ====================
 
-void drawBigPosition(String position, int tunnel) {
+void drawBigPosition(String position, int camara) {
   int dashPos = position.indexOf('-');
   if (dashPos == -1) {
     lcd.setCursor(0, 1);
@@ -104,10 +104,10 @@ void drawBigPosition(String position, int tunnel) {
   String row = position.substring(0, dashPos);
   String col = position.substring(dashPos + 1);
   
-  // ===== LINHA 0: TÚNEL (TOPO) =====
+  // ===== LINHA 0: CÂMARA (TOPO) =====
   lcd.setCursor(0, 0);
-  lcd.print("TUNEL: ");
-  lcd.print(tunnel);
+  lcd.print("CAMARA: ");
+  lcd.print(camara);
   
   // ===== LINHA 1-2: LETRA + NÚMERO GRANDE =====
   // Letra da fileira

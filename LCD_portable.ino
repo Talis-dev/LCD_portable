@@ -46,7 +46,7 @@ ESP8266WebServer server(80);
 WiFiClient wifiClient;
 
 String currentPosition = "";
-int currentTunnel = 1;
+int currentCamara = 1;
 String serverURL = "http://192.168.1.100:3000";
 String keepAliveWebhookURL = ""; // URL webhook keep-alive (vazio = usar serverURL/keepalive)
 SystemState currentState = STATE_READY;
@@ -472,7 +472,7 @@ void updateDisplay() {
       break;
       
     case STATE_SHOWING_POSITION:
-      drawBigPosition(currentPosition, currentTunnel);
+      drawBigPosition(currentPosition, currentCamara);
       break;
       
     default:
@@ -662,8 +662,8 @@ void handleButtonPress() {
       lcd.print("Posicao: ");
       lcd.print(currentPosition);
       lcd.setCursor(0, 2);
-      lcd.print("Tunel: ");
-      lcd.print(currentTunnel);
+      lcd.print("Camara: ");
+      lcd.print(currentCamara);
       
       beepSuccess();
       delay(2000);
@@ -672,7 +672,7 @@ void handleButtonPress() {
       currentState = STATE_READY;
       notifyServerComplete();
       updateDisplay();
-      Serial.println("Posicionamento finalizado: " + currentPosition + " T" + String(currentTunnel));
+      Serial.println("Posicionamento finalizado: " + currentPosition + " C" + String(currentCamara));
       break;
       
     case STATE_READY:
@@ -741,7 +741,7 @@ void setupWebServer() {
       
       if (!error) {
         String newPosition = doc["position"] | "";
-        int newTunnel = doc["tunel"] | 1;
+        int newCamara = doc["camara"] | 1;
         
         if (newPosition.length() > 0) {
           currentState = STATE_RECEIVING;
@@ -749,13 +749,13 @@ void setupWebServer() {
           delay(800);
           
           currentPosition = newPosition;
-          currentTunnel = newTunnel;
+          currentCamara = newCamara;
           currentState = STATE_SHOWING_POSITION;
           beepNewPosition();
           updateDisplay();
           
           server.send(200, "application/json", "{\"status\":\"ok\",\"message\":\"Position received\"}");
-          Serial.println("Nova posição recebida: " + currentPosition + " Túnel: " + String(currentTunnel));
+          Serial.println("Nova posição recebida: " + currentPosition + " Câmara: " + String(currentCamara));
           return;
         }
       }
@@ -884,8 +884,8 @@ void setupWebServer() {
     
     // Limpar posição e voltar ao estado de espera
     currentPosition = "";
-    currentTunnel = 1;
-    currentState = STATE_WAITING;
+    currentCamara = 1;
+    currentState = STATE_READY;
     
     // Exibir notificação no LCD
     lcd.clear();
@@ -894,7 +894,7 @@ void setupWebServer() {
     lcd.setCursor(5, 2);
     lcd.print("CANCELADO!");
     
-    beepCancel();
+    beepError();
     delay(2000);
     updateDisplay();
     
@@ -906,7 +906,7 @@ void setupWebServer() {
     enableCORS(); // Adicionar CORS
     StaticJsonDocument<400> doc;
     doc["position"] = currentPosition;
-    doc["tunel"] = currentTunnel;
+    doc["camara"] = currentCamara;
     doc["state"] = currentState;
     doc["battery"] = getBatteryPercentage();
     doc["battery_voltage"] = getBatteryVoltage();
@@ -945,7 +945,7 @@ void setupWebServer() {
     html += "function updateData(){";
     html += "fetch('/status').then(r=>r.json()).then(d=>{";
     html += "document.getElementById('pos').innerText=d.position||'-';";
-    html += "document.getElementById('tunel').innerText=d.tunel;";
+    html += "document.getElementById('camara').innerText=d.camara;";
     html += "document.getElementById('bat').innerText=d.battery+'%';";
     html += "document.getElementById('volt').innerText=d.battery_voltage.toFixed(2)+'V';";
     html += "document.getElementById('wifi').innerText=d.wifi_signal+'%';";
@@ -964,7 +964,7 @@ void setupWebServer() {
     html += "<div class='info'><span class='label'>Servidor:</span> <span class='value'>" + serverURL + "</span></div>";
     html += "<div class='info'><span class='label'>Webhook Keep-Alive:</span> <span class='value'>" + (keepAliveWebhookURL.length() > 0 ? keepAliveWebhookURL : "Padrão") + "</span></div>";
     html += "<div class='info'><span class='label'>Posição Atual:</span> <span class='value' id='pos'>" + (currentPosition.length() > 0 ? currentPosition : "-") + "</span></div>";
-    html += "<div class='info'><span class='label'>Túnel:</span> <span class='value' id='tunel'>" + String(currentTunnel) + "</span></div>";
+    html += "<div class='info'><span class='label'>Câmara:</span> <span class='value' id='camara'>" + String(currentCamara) + "</span></div>";
     html += "<div class='info battery'><span class='label'>Bateria:</span> <span class='value' id='bat'>" + String(getBatteryPercentage()) + "%</span></div>";
     html += "<div class='info voltage'><span class='label'>Tensão (Calibração):</span> <span class='value' id='volt'>" + String(getBatteryVoltage(), 2) + "V</span></div>";
     html += "<div class='info'><span class='label'>Sinal WiFi:</span> <span class='value' id='wifi'>" + String(getWiFiSignalQuality()) + "%</span></div>";
@@ -1002,7 +1002,7 @@ void requestLastPosition() {
     
     if (!error) {
       String newPosition = doc["position"] | "";
-      int newTunnel = doc["tunel"] | 1;
+      int newCamara = doc["camara"] | 1;
       
       if (newPosition.length() > 0) {
         currentState = STATE_RECEIVING;
@@ -1010,11 +1010,11 @@ void requestLastPosition() {
         delay(500);
         
         currentPosition = newPosition;
-        currentTunnel = newTunnel;
+        currentCamara = newCamara;
         currentState = STATE_SHOWING_POSITION;
         beepNewPosition();
         updateDisplay();
-        Serial.println("Posição recebida: " + currentPosition + " Túnel: " + String(currentTunnel));
+        Serial.println("Posição recebida: " + currentPosition + " Câmara: " + String(currentCamara));
       } else {
         currentState = STATE_READY;
         showMessage("SERVIDOR", "Sem posicao");
@@ -1057,8 +1057,8 @@ void notifyServerComplete() {
   lcd.setCursor(0, 2);
   lcd.print("Pos: ");
   lcd.print(currentPosition);
-  lcd.print(" Tunel: ");
-  lcd.print(currentTunnel);
+  lcd.print(" Camara: ");
+  lcd.print(currentCamara);
   
   HTTPClient http;
   String url = serverURL + "/api/lcd/complete";
@@ -1072,7 +1072,7 @@ void notifyServerComplete() {
   StaticJsonDocument<300> doc;
   doc["device_id"] = WiFi.macAddress();
   doc["position"] = currentPosition;
-  doc["tunel"] = currentTunnel;
+  doc["camara"] = currentCamara;
   doc["timestamp"] = millis();
   doc["battery"] = getBatteryPercentage();
   doc["wifi_signal"] = getWiFiSignalQuality();
@@ -1143,7 +1143,7 @@ void sendKeepAlive() {
   StaticJsonDocument<400> doc;
   doc["device_id"] = WiFi.macAddress();
   doc["position"] = currentPosition;
-  doc["tunel"] = currentTunnel;
+  doc["camara"] = currentCamara;
   doc["state"] = currentState;
   doc["battery"] = getBatteryPercentage();
   doc["battery_voltage"] = getBatteryVoltage();
@@ -1192,8 +1192,8 @@ void showErrorSimple(String errorMsg, int statusCode) {
   lcd.setCursor(0, 3);
   lcd.print("Pos:");
   lcd.print(currentPosition);
-  lcd.print(" TUN:");
-  lcd.print(currentTunnel);
+  lcd.print(" CAM:");
+  lcd.print(currentCamara);
   
   // Beeps de erro
   for (int i = 0; i < 3; i++) {
@@ -1210,8 +1210,8 @@ void showErrorSimple(String errorMsg, int statusCode) {
   lcd.setCursor(0, 1);
   lcd.print("Pos: ");
   lcd.print(currentPosition);
-  lcd.print(" Tunel: ");
-  lcd.print(currentTunnel);
+  lcd.print(" Camara: ");
+  lcd.print(currentCamara);
   lcd.setCursor(0, 3);
   lcd.print("Pres. OK p/continuar");
   

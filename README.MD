@@ -46,7 +46,7 @@ Sistema desenvolvido para facilitar o posicionamento de operadores em túneis de
 ### Interface do Usuário
 
 ┌────────────────────────┐
-│TUNEL: 1 B:87% │ ← Túnel + Bateria
+│CAMARA: 1 B:87% │ ← Câmara + Bateria
 │ ███ ███ W:72% │ ← Posição + WiFi
 │A-███ ███ │ ← Número grande
 │ OK=Finalizar │ ← Ação
@@ -222,7 +222,7 @@ Content-Type: application/json
 ```json
 {
   "position": "A-5",
-  "tunel": 1
+  "camara": 1
 }
 ```
 
@@ -269,7 +269,7 @@ GET /status
 ```json
 {
   "position": "A-5",
-  "tunel": 1,
+  "camara": 1,
   "state": 1,
   "battery": 87,
   "battery_voltage": 7.6,
@@ -335,7 +335,7 @@ Cancela o posicionamento atual e volta o dispositivo ao estado de espera (WAITIN
 }
 ```
 
-> ⚠️ **Efeito**: Limpa `currentPosition` e `currentTunnel`, volta para `STATE_WAITING`.  
+> ⚠️ **Efeito**: Limpa `currentPosition` e `currentCamara`, volta para `STATE_WAITING`.  
 > 🔔 **Notificação**: LCD exibe "POSICIONAMENTO CANCELADO!" por 2 segundos.  
 > 📡 **Uso**: Permite servidor cancelar tarefas remotamente.
 
@@ -356,7 +356,7 @@ GET http://seu-servidor:3000/get_position?device_id=AA:BB:CC:DD:EE:FF
 ```json
 {
   "position": "A-5",
-  "tunel": 1
+  "camara": 1
 }
 ```
 
@@ -365,7 +365,7 @@ GET http://seu-servidor:3000/get_position?device_id=AA:BB:CC:DD:EE:FF
 ```json
 {
   "position": "",
-  "tunel": 1
+  "camara": 1
 }
 ```
 
@@ -381,12 +381,12 @@ app.get("/get_position", (req, res) => {
   if (position) {
     res.json({
       position: position.code, // Ex: "A-5"
-      tunel: position.tunnel, // Ex: 1
+      camara: position.camera, // Ex: 1
     });
   } else {
     res.json({
       position: "",
-      tunel: 1,
+      camara: 1,
     });
   }
 });
@@ -407,7 +407,7 @@ Content-Type: application/json
 {
   "device_id": "AA:BB:CC:DD:EE:FF",
   "position": "A-5",
-  "tunel": 1,
+  "camara": 1,
   "timestamp": 123456
 }
 ```
@@ -424,14 +424,14 @@ Content-Type: application/json
 
 ```javascript
 app.post("/complete", (req, res) => {
-  const { device_id, position, tunel, timestamp } = req.body;
+  const { device_id, position, camara, timestamp } = req.body;
 
   console.log(
-    `✅ Posicionamento completo: ${device_id} | ${position} | T${tunel}`
+    `✅ Posicionamento completo: ${device_id} | ${position} | C${camara}`
   );
 
   // Marcar posição como concluída no banco
-  markPositionComplete(device_id, position, tunel, timestamp);
+  markPositionComplete(device_id, position, camara, timestamp);
 
   res.json({ status: "ok" });
 });
@@ -458,7 +458,7 @@ Content-Type: application/json
 {
   "device_id": "AA:BB:CC:DD:EE:FF",
   "position": "A-5",
-  "tunel": 1,
+  "camara": 1,
   "state": 1,
   "battery": 87,
   "battery_voltage": 7.6,
@@ -516,7 +516,7 @@ Hostname: LCD_MONITOR
 Servidor: http://192.168.3.200:3000
 Webhook Keep-Alive: Padrão (ou URL configurada)
 Posição Atual: A-12
-Túnel: 1
+Câmara: 1
 Bateria: 97% (atualiza em tempo real)
 Tensão (Calibração): 7.85V (atualiza em tempo real)
 Sinal WiFi: 100% (atualiza em tempo real)
@@ -565,14 +565,14 @@ Servidor Offline
 
 1. ENVIANDO DADOS AO
    SERVIDOR...
-   Pos: A-5 Tunel: 1
+   Pos: A-5 Camara: 1
 
 2. !!! ATENCAO !!!
    FALHOU: Servidor offline
-   Pos:A-5 TUN:1
+   Pos:A-5 CAM:1
 
 3. DAR ENTRADA MANUAL
-   Pos: A-5 Tunel: 1
+   Pos: A-5 Camara: 1
    Pres. OK p/continuar
 
    WiFi Desconectado
